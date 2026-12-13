@@ -67,22 +67,9 @@ window.onload = function() {
         }, 100);
     }
 
-    // ▼▼▼ 戻るボタンの設定（2重クリック防止の完全リセット版） ▼▼▼
-    const oldBackBtn = document.getElementById('back-btn');
-    if (oldBackBtn) {
-        // ボタンを複製して、過去のイベントリスナーを全て剥がす
-        const newBackBtn = oldBackBtn.cloneNode(true);
-        oldBackBtn.parentNode.replaceChild(newBackBtn, oldBackBtn);
-
-        // 新しいボタンに1回だけクリックイベントを設定する
-        newBackBtn.onclick = function() {
-            if (currentQuestionIndex > 0) {
-                currentQuestionIndex--; // 1つ戻す
-                showQuestion();         // 画面更新
-            }
-        };
-    }
-    // ▲▲▲ ここまで ▲▲▲
+    // 戻るボタンは下の dom.backBtn → prevQuestion() で設定している。
+    // （以前ここでボタンを複製して差し替えていたため prevQuestion が外れ、
+    //   戻ったときに前の回答の点数が引かれず二重加算されるバグがあった）
 
     // ★ここに追加：途中終了ボタンの動作
     const earlyFinishBtn = document.getElementById('early-finish-btn');
