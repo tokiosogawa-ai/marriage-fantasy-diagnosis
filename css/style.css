@@ -1296,3 +1296,6 @@ button { font-family: inherit; }
     /* text-shadowではなく、filterを使うのがコツ */
     filter: drop-shadow(4px 4px 0px #1e8449);
 }
+/* 結果画像の保存ボタン（結果画面のシェア欄の上） */
+.save-image-btn { margin-bottom: 6px; }
+.save-image-note { font-size: 0.8rem; color: #888; text-align: center; margin: 0 0 24px; }

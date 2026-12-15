@@ -1,0 +1,99 @@
+{
+  "_説明": "タイプごとの絵の調整。flip=true で左右反転（キャラを右側に寄せる）。focusX/focusY は切り抜くときの中心（0〜100%、反転前の元画像での位置）。storyFocusX は縦長(ストーリー)用の横位置で、数字を大きくすると反転後の絵が左へ動く。art/<タイプコード>.jpg が無いタイプは、サイトの背景(bg_)とキャラ(chara_)を重ねて代わりに使う。",
+  "OPDA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CFDA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CFDN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CFSA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CPDA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CPDN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CPSA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OFDA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OFDN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OFSA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OPDN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OPSA": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CPSN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OPSN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "CFSN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  },
+  "OFSN": {
+    "flip": true,
+    "focusX": 50,
+    "focusY": 50,
+    "storyFocusX": 88
+  }
+}

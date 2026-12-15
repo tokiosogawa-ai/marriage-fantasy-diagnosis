@@ -681,9 +681,12 @@ function getBaseUrl() { return window.location.origin + window.location.pathname
 // シェア機能（キャッシュ対策版 v2）
 // =========================================
 
-// 共通：キャッシュ回避用のパラメータ
-// ※タイトルや画像を変えたのに反映されない時は、ここの数字を 3, 4... と増やしてください
-const CACHE_BUSTER = "&v=2"; 
+// シェアするURLは、タイプごとのシェア用ページ /r/<タイプコード>/ にする。
+// そのページにタイプ別のプレビュー画像（og:image）が書いてあり、開くとすぐ結果画面（/?type=コード）へ移動する。
+// ページと画像は tools/share-images/ の build.mjs と pages.mjs で作っている。
+function getShareUrl(code) {
+    return code ? `${window.location.origin}/r/${code}/` : `${window.location.origin}/`;
+}
 
 // Twitterシェア
 function shareTwitter() {
@@ -693,8 +696,7 @@ function shareTwitter() {
     const name = nameEl ? nameEl.textContent : "冒険者";
     const type = typeEl ? typeEl.textContent : "RPGジョブ";
     
-    // ★修正：末尾にバージョン番号を追加してキャッシュを強制更新
-    const shareUrl = `${getBaseUrl()}?type=${currentResultType || ""}${CACHE_BUSTER}`;
+    const shareUrl = getShareUrl(currentResultType);
     
     const text = `私の【RPG風パートナー診断】結果は…\n🛡️ 職業：${name}（${type}）でした！\n\n運命のパートナーや攻略法も判明！？\n⚔️ あなたも冒険に出る👇\n#RPG風パートナー診断\n`;
     
@@ -709,8 +711,7 @@ function shareLine() {
     const name = nameEl ? nameEl.textContent : "冒険者";
     const type = typeEl ? typeEl.textContent : "RPGジョブ";
     
-    // ★修正：LINEにも同じくバージョン番号を追加
-    const shareUrl = `${getBaseUrl()}?type=${currentResultType || ""}${CACHE_BUSTER}`;
+    const shareUrl = getShareUrl(currentResultType);
     
     const text = `【RPG風パートナー診断】\n私の職業は…\n🛡️ ${name}（${type}）でした！\n\n運命のパートナーや、取扱説明書も判明！？\n⚔️ あなたも診断してみる？\n\n▼診断はこちら\n${shareUrl}`;
     
@@ -719,16 +720,10 @@ function shareLine() {
 
 // URLコピー機能
 function copyToClipboard() {
-    let shareUrl = getBaseUrl(); 
-
     const resultScreen = document.getElementById('screen-result');
-    if (resultScreen && resultScreen.classList.contains('active') && currentResultType) {
-        // 結果画面ならタイプとバージョンをつける
-        shareUrl += `?type=${currentResultType}${CACHE_BUSTER}`;
-    } else {
-        // トップ画面ならバージョンだけつける（?type=がないので ?v=2 にする）
-        shareUrl += `?v=2`;
-    }
+    const onResult = resultScreen && resultScreen.classList.contains('active') && currentResultType;
+    // 結果画面ならタイプ別のシェア用ページ、それ以外はトップのURL
+    const shareUrl = getShareUrl(onResult ? currentResultType : null);
 
     navigator.clipboard.writeText(shareUrl).then(() => {
         const toast = document.getElementById('toast');
@@ -737,6 +732,34 @@ function copyToClipboard() {
             setTimeout(() => { toast.classList.remove('show'); toast.classList.add('hidden'); }, 2000);
         } else { alert("リンクをコピーしました！"); }
     });
+}
+
+// 結果画像（ストーリー用の縦長画像）を保存・共有する
+// スマホでは共有シートを出す（「画像を保存」やインスタのストーリーに直接送れる）。
+// 共有シートが使えない環境（PCなど）では画像をダウンロードする。
+async function saveResultImage() {
+    if (!currentResultType) return;
+    const code = currentResultType;
+    const imgPath = `assets/images/share/story_${code}.jpg`;
+    const fileName = `rpg-partner-${code}.jpg`;
+    try {
+        const res = await fetch(imgPath);
+        if (!res.ok) throw new Error(res.status);
+        const blob = await res.blob();
+        const file = new File([blob], fileName, { type: "image/jpeg" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], text: `#RPG風パートナー診断 ${getShareUrl(code)}` });
+            return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        if (e && e.name === 'AbortError') return; // 共有シートを閉じただけ
+        window.open(imgPath, '_blank'); // うまくいかない時は画像を開いて長押し保存してもらう
+    }
 }
 
 function setText(id, text) { const el = document.getElementById(id); if(el) el.textContent = text; }
