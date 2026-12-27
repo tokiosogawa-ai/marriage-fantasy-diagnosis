@@ -1299,3 +1299,99 @@ button { font-family: inherit; }
 /* 結果画像の保存ボタン（結果画面のシェア欄の上） */
 .save-image-btn { margin-bottom: 6px; }
 .save-image-note { font-size: 0.8rem; color: #888; text-align: center; margin: 0 0 24px; }
+
+/* =========================================
+   続きから再開・中間発表・決戦の二択
+   ========================================= */
+.hero .resume-trigger, .hero .start-trigger { display: block; margin-left: auto; margin-right: auto; }
+.hero .start-trigger.is-restart {
+    margin-top: 14px; padding: 10px 24px; font-size: 0.95rem;
+    background: rgba(20,22,30,.55); box-shadow: none; animation: none;
+}
+.fixed-cta .start-trigger.is-restart { display: none; }
+
+.quiz-sub-card { text-align: center; align-items: center; }
+.quiz-sub-label { margin: 0 0 12px; font-size: 0.85rem; font-weight: bold; color: var(--primary); }
+.quiz-sub-lead { margin: 0; font-size: 1rem; }
+.quiz-sub-text { margin: 0 0 24px; font-size: 0.95rem; line-height: 1.7; color: #666; }
+.quiz-sub-link { margin-top: 18px; padding: 8px; font-size: 0.9rem; color: #666; }
+.mid-img { width: 300px; max-width: 100%; height: auto; margin: 4px 0; filter: drop-shadow(0 5px 10px rgba(0,0,0,.3)); }
+.mid-img.is-mystery { filter: brightness(0) opacity(.55); }
+.mid-name { margin: 0 0 12px; font-size: 1.6rem; }
+.tie-btn {
+    width: 100%; max-width: 420px; margin-top: 14px; padding: 20px 16px;
+    background: #fff; border: 2px solid var(--primary); border-radius: 15px;
+    color: var(--text); font-size: 1.05rem; font-weight: bold; cursor: pointer;
+}
+.tie-btn:active { transform: scale(0.98); }
+
+/* =========================================
+   結果のいちばん上（あるある・仮の結果・友達との相性）
+   ========================================= */
+.provisional-bar {
+    margin-bottom: 20px; padding: 16px; border: 2px dashed var(--theme-color, var(--primary));
+    border-radius: 12px; background: #fff; text-align: center;
+}
+.provisional-bar p { margin: 0 0 12px; font-size: 0.9rem; line-height: 1.6; }
+.provisional-bar .btn-secondary { border-color: var(--theme-color, var(--primary)); color: var(--rpg-dark); background: #fff; }
+
+.hook-box { margin-bottom: 45px; padding: 22px 18px; border-radius: 12px; background: var(--rpg-dark); color: #fff; text-align: center; }
+.hook-label { display: inline-block; margin: 0 0 12px; padding: 3px 14px; border-radius: 999px; background: var(--rpg-gold); color: #000; font-size: 0.8rem; font-weight: bold; }
+.hook-text { margin: 0 0 18px; font-size: 1.15rem; font-weight: bold; line-height: 1.8; text-wrap: pretty; }
+.hook-rarity { margin: -6px 0 18px; font-size: 0.85rem; color: #ffd700; }
+.hook-actions { display: flex; flex-direction: column; gap: 10px; }
+.hook-actions .btn-primary, .hook-actions .btn-secondary { width: 100%; font-size: 1rem; padding: 14px 12px; box-shadow: none; }
+.hook-actions .btn-secondary { border-color: rgba(255,255,255,.6); color: #fff; }
+
+.friend-pair-card { margin: -20px 0 45px; padding: 20px 18px; border: 2px solid var(--rpg-gold); border-radius: 12px; background: #fff; text-align: center; }
+.fp-title { margin: 0; font-weight: bold; }
+.fp-main { display: flex; justify-content: center; align-items: center; gap: 12px; width: fit-content; margin: 12px auto; padding: 2px 24px; border-radius: 10px; background: var(--rpg-dark); color: #fff; }
+.fp-main strong { font-size: 2.8rem; line-height: 1.3; }
+.fp-effect { margin: 0 0 16px; font-size: 1.15rem; font-weight: bold; }
+
+.fixed-visitor { justify-content: center; }
+.fixed-visitor .btn-primary { width: 100%; max-width: 420px; font-size: 1rem; padding: 14px 12px; }
+
+/* =========================================
+   友達のリンクから来た人の入口
+   ========================================= */
+#screen-friend, #screen-pair { max-width: 600px; margin: 0 auto; }
+.friend-stage { padding: 34px 20px 26px; background-size: cover; background-position: center; color: #fff; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.friend-lead { margin: 0; font-weight: bold; }
+.friend-img { display: block; width: 440px; max-width: 118%; height: auto; margin: -6px 50% 0; transform: translateX(-50%); filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.friend-name { margin: -8px 0 4px; font-size: 2.4rem; line-height: 1.2; }
+.friend-catch { margin: 0; }
+.friend-body { padding: 24px 24px 60px; text-align: center; }
+.friend-aruaru { margin: 0 0 22px; line-height: 1.8; text-wrap: pretty; }
+.friend-question { margin: 0 0 18px; font-size: 1.35rem; font-weight: bold; }
+.friend-mystery { display: inline-grid; place-items: center; width: 1.8em; height: 1.8em; margin-left: 10px; border-radius: 10px; background: var(--rpg-dark); color: #ffd700; }
+.friend-body .btn-primary { width: 100%; }
+.friend-note { margin: 12px 0 0; font-size: 0.85rem; color: #666; }
+
+/* =========================================
+   2人の相性の発表
+   ========================================= */
+.pair-stage { position: relative; height: 290px; overflow: hidden; background: #14161e; }
+.pair-bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: brightness(.75); }
+.pair-bg-my { clip-path: polygon(0 0, 57% 0, 43% 100%, 0 100%); }
+.pair-bg-you { clip-path: polygon(58% 0, 100% 0, 100% 100%, 44% 100%); }
+.pair-chara { position: absolute; top: 0; bottom: 0; width: 50%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 14px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.9); }
+.pair-chara-my { left: 0; } .pair-chara-you { right: 0; }
+.pair-chara img { position: absolute; top: 22px; left: 50%; height: 205px; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 5px 12px rgba(0,0,0,.6)); }
+.pair-chara strong { position: relative; font-size: 1.25rem; white-space: nowrap; }
+.pair-who { position: relative; padding: 1px 12px; border-radius: 999px; background: var(--rpg-dark); font-size: 0.75rem; font-weight: bold; text-shadow: none; }
+.pair-card { padding: 22px 20px 60px; text-align: center; }
+.pair-card .pair-result { display: none; }
+.pair-card.is-open .pair-wait { display: none; }
+.pair-card.is-open .pair-result { display: block; animation: pop-in 0.35s ease-out; }
+.pair-wait { padding: 60px 0; font-weight: bold; }
+.pair-rank-row { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 0 auto; width: fit-content; padding: 4px 26px; border-radius: 12px; background: var(--rpg-dark); color: #fff; font-weight: bold; }
+.pair-rank { font-size: 3.4rem; line-height: 1.3; }
+.pair-effect { margin: 16px 0 12px; font-size: 1.4rem; text-wrap: balance; }
+.pair-main-btn { width: 100%; margin-top: 18px; box-sizing: border-box; }
+.pair-share { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; font-size: 0.9rem; font-weight: bold; }
+@media (prefers-reduced-motion: reduce) { .pair-card.is-open .pair-result { animation: none; } }
+.hook-text, .friend-aruaru, .quiz-sub-text { word-break: auto-phrase; }
+.fixed-cta { box-sizing: border-box; }
+/* 結果のいちばん上のボタンに常駐キャラが重ならないように、少し下まで読んでから出す */
+body.at-result-top #floating-char-layer { opacity: 0; }

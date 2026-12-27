@@ -2,6 +2,7 @@
 // X や LINE はリンク先の HTML に書かれた og:image を読んでプレビューを出す（JS で後から変えた分は読まない）。
 // なのでタイプごとに静的ページを置き、そこにそのタイプのシェア画像を指定して、
 // 人が開いたときはすぐ診断結果画面（/?type=コード）へ移動させる。
+// ?f=1 が付いていたら（結果画面のシェアボタンから送られたリンク）、友達との相性の入口（/?friend=コード）へ移動させる。
 //
 // 使い方:  node tools/share-images/pages.mjs
 import fs from "node:fs";
@@ -50,8 +51,8 @@ for (const [code, d] of Object.entries(typesData)) {
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${img}">
 <link rel="canonical" href="${url}">
-<meta http-equiv="refresh" content="0; url=${dest}">
-<script>location.replace(${JSON.stringify(dest)});</script>
+<script>location.replace(/[?&]f=1/.test(location.search) ? ${JSON.stringify(`/?friend=${code}`)} : ${JSON.stringify(dest)});</script>
+<noscript><meta http-equiv="refresh" content="0; url=${dest}"></noscript>
 </head>
 <body style="background:#14161e;color:#fff;font-family:sans-serif;text-align:center;padding-top:30vh">
 <p><a href="${dest}" style="color:#ffa502">「${esc(d.name)}」の診断結果を見る ▶︎</a></p>

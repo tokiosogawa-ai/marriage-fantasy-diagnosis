@@ -75,6 +75,7 @@
                         16のファンタジー職業で分析します。
                     </p>
     
+                    <button class="btn-primary pulse-anim resume-trigger glow-btn hidden">続きから再開する</button>
                     <button class="btn-primary pulse-anim start-trigger glow-btn">診断を始める 🔮</button>
                     
                     <div class="sub-links">
@@ -159,7 +160,7 @@
                         <img src="assets/images/benefit-guide.jpg" alt="攻略法" class="card-img">
                         <div class="card-text">
                             <h3>🗝 あの人の攻略本</h3>
-                            <p>気になる彼へのLINEやデートの誘い方は？<br>タイプ別の「刺さる」アプローチを伝授。</p>
+                            <p>気になるあの人へのLINEやデートの誘い方は？<br>タイプ別の「刺さる」アプローチを伝授。</p>
                         </div>
                     </div>
                 </div>
@@ -179,6 +180,7 @@
             </div>
             
             <div class="fixed-cta">
+                <button class="btn-fixed resume-trigger hidden">続きから再開する</button>
                 <button class="btn-fixed start-trigger">今すぐ診断する（無料） ▶︎</button>
             </div>
 
@@ -233,11 +235,82 @@
 
                 <div id="early-finish-area" class="early-finish-area hidden">
                     <button id="early-finish-btn" class="btn-text-danger">
-                        ⚡️ 現時点で診断を終える<br>
-                        <span style="font-size:0.75rem;">(※診断の精度は下がります)</span>
+                        ⚡️ ここまでの結果を見る<br>
+                        <span style="font-size:0.75rem;">（仮の結果です。あとから続きも答えられます）</span>
                     </button>
                 </div>
 
+            </div>
+
+            <!-- 中間発表 -->
+            <div id="mid-card" class="question-card quiz-sub-card hidden">
+                <p id="mid-count" class="quiz-sub-label">24問目までの中間発表</p>
+                <p class="quiz-sub-lead">いまのところ、あなたは…</p>
+                <img id="mid-img" class="mid-img" src="" alt="">
+                <h3 id="mid-name" class="mid-name">---</h3>
+                <p id="mid-text" class="quiz-sub-text"></p>
+                <button id="mid-continue-btn" class="btn-primary">続けて確定させる</button>
+                <button id="mid-finish-btn" class="btn-text quiz-sub-link">ここで仮の結果を見る</button>
+            </div>
+
+            <!-- 同点のときの決戦の二択 -->
+            <div id="tie-card" class="question-card quiz-sub-card hidden">
+                <p class="quiz-sub-label">同点につき、決戦の二択</p>
+                <h3 id="tie-text" class="mid-name">正直、どっち？</h3>
+                <button id="tie-a-btn" class="tie-btn">A</button>
+                <button id="tie-b-btn" class="tie-btn">B</button>
+            </div>
+        </section>
+
+
+        <!-- 友達のリンクから来た人の入口 -->
+        <section id="screen-friend" class="screen hidden">
+            <div id="friend-stage" class="friend-stage">
+                <p class="friend-lead">友達の恋愛ジョブは…</p>
+                <img id="friend-img" class="friend-img" src="" alt="">
+                <h2 id="friend-name" class="friend-name">勇者</h2>
+                <p id="friend-catch" class="friend-catch"></p>
+            </div>
+            <div class="friend-body">
+                <p id="friend-aruaru" class="friend-aruaru"></p>
+                <p class="friend-question">あなたとの相性は？<span class="friend-mystery">？</span></p>
+                <button id="friend-start-btn" class="btn-primary">診断して相性を見る</button>
+                <p id="friend-note" class="friend-note"></p>
+                <button id="friend-sub-btn" class="btn-text quiz-sub-link">先に結果を読む</button>
+            </div>
+        </section>
+
+        <!-- 2人の相性の発表 -->
+        <section id="screen-pair" class="screen hidden">
+            <div class="pair-stage">
+                <div id="pair-bg-my" class="pair-bg pair-bg-my"></div>
+                <div id="pair-bg-you" class="pair-bg pair-bg-you"></div>
+                <div class="pair-chara pair-chara-my">
+                    <img id="pair-img-my" src="" alt="">
+                    <span class="pair-who">あなた</span>
+                    <strong id="pair-name-my"></strong>
+                </div>
+                <div class="pair-chara pair-chara-you">
+                    <img id="pair-img-you" src="" alt="">
+                    <span id="pair-who" class="pair-who">友達</span>
+                    <strong id="pair-name-you"></strong>
+                </div>
+            </div>
+            <div id="pair-card" class="pair-card">
+                <p class="pair-wait">2人の相性を判定中…</p>
+                <div class="pair-result">
+                    <p class="pair-rank-row">判定 <span id="pair-rank" class="pair-rank">SS</span> <span id="pair-rank-label"></span></p>
+                    <h2 id="pair-effect" class="pair-effect"></h2>
+                    <p id="pair-desc" class="sim-desc-text"></p>
+                    <div id="pair-buffs" class="sim-buffs-list"></div>
+                    <button id="pair-save-btn" class="btn-primary pair-main-btn">📸 相性の画像を保存する</button>
+                    <div class="pair-share">
+                        <span>この相性を送る</span>
+                        <button class="share-icon-btn twitter" onclick="sharePairTwitter()" aria-label="Xでシェア">𝕏</button>
+                        <button class="share-icon-btn line" onclick="sharePairLine()" aria-label="LINEで送る">LINE</button>
+                    </div>
+                    <button id="pair-back-btn" class="btn-secondary pair-main-btn">自分の結果をくわしく見る</button>
+                </div>
             </div>
         </section>
 
@@ -269,6 +342,31 @@
             </div>
 
             <div class="rpg-paper-container">
+
+                <div id="provisional-bar" class="provisional-bar hidden">
+                    <p>これは<strong>仮の結果</strong>です。続きを答えると変わるかもしれません。</p>
+                    <button id="provisional-continue-btn" class="btn-secondary" onclick="resumeDiagnosis()">続けて確定させる</button>
+                </div>
+
+                <div class="hook-box">
+                    <p id="hook-label" class="hook-label">勇者あるある</p>
+                    <p id="hook-text" class="hook-text"></p>
+                    <p id="hook-rarity" class="hook-rarity hidden"></p>
+                    <div id="hook-own" class="hook-actions">
+                        <button class="btn-primary" onclick="saveResultImage()">📸 結果画像を保存</button>
+                        <button class="btn-secondary" onclick="inviteFriend()">友達に送って相性を見る</button>
+                    </div>
+                    <div id="hook-visitor" class="hook-actions hidden">
+                        <button id="hook-visitor-btn" class="btn-primary">自分も診断する（無料）</button>
+                    </div>
+                </div>
+
+                <div id="friend-pair-card" class="friend-pair-card hidden">
+                    <p id="fp-title" class="fp-title"></p>
+                    <p class="fp-main"><span>判定</span><strong id="fp-rank">SS</strong></p>
+                    <p id="fp-effect" class="fp-effect"></p>
+                    <button id="fp-btn" class="btn-primary">2人の相性をくわしく見る</button>
+                </div>
                 
                 <div class="rpg-intro-box">
                     <span class="intro-icon">📖</span>
@@ -469,6 +567,7 @@
                 </div>
             </div>
 
+                        <button id="sim-save-btn" class="btn-primary full-width" style="margin-top:15px;">📸 この相性を画像で保存</button>
                         <button id="sim-reset-btn" class="btn-secondary full-width" style="margin-top:15px;">
                             🔄 閉じる
                         </button>
@@ -508,7 +607,10 @@
                     </p>
                 </div>
 
-            <div class="fixed-result-footer">
+            <div id="fixed-visitor" class="fixed-result-footer fixed-visitor hidden">
+                <button id="fixed-visitor-btn" class="btn-primary">自分も診断する（無料）</button>
+            </div>
+            <div id="fixed-own" class="fixed-result-footer">
                 <span class="fixed-share-label">結果をシェアする👇</span>
                 <div class="fixed-share-group">
                     <button class="share-icon-btn twitter" onclick="shareTwitter()">𝕏</button>
@@ -534,6 +636,8 @@
     <div id="toast" class="toast hidden">リンクをコピーしました！</div>
 
     <script src="js/data.js"></script>
+    <script src="js/extra.js"></script>
+    <script src="js/pair.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>

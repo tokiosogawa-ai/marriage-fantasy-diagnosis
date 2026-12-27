@@ -7,16 +7,29 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyqZDDhUkMDC49xNpoX
 // 診断ステータス
 let currentQuestionIndex = 0;
 let scores = { O:0, C:0, P:0, F:0, D:0, S:0, A:0, N:0 };
-let answerHistory = []; 
 let isNavigating = false; 
 let currentResultType = null; 
+let isProvisionalResult = false; // 途中で終えた仮の結果なら true
+let currentIsCatalog = false;   // 他の人の結果・図鑑として見ているとき true
+
+// 診断の進み具合（途中で閉じても続きから再開できるように端末に保存する）
+//   order: 質問idの並び / answers: 答えた点数 / tie: 二択で決めた軸 / midShown: 中間発表を見せたか
+const PROGRESS_KEY = 'fantasy_progress';
+const PROGRESS_DAYS = 30;       // これより古い途中データは捨てる
+const MID_COUNT = 24;           // 中間発表を出す問題数
+const EARLY_MIN = 16;           // 「いまの結果を見る」ボタンを出し始める問題数
+const LETTERS = ['O', 'C', 'P', 'F', 'D', 'S', 'A', 'N'];
+const AXES = [['O', 'C'], ['P', 'F'], ['D', 'S'], ['A', 'N']];
+let quiz = { order: [], answers: [], tie: {}, midShown: false };
 
 // DOM要素
 const screens = {
     top: document.getElementById("screen-top"),
     question: document.getElementById("screen-question"),
     loading: document.getElementById("screen-loading"),
-    result: document.getElementById("screen-result")
+    result: document.getElementById("screen-result"),
+    friend: document.getElementById("screen-friend"),
+    pair: document.getElementById("screen-pair")
 };
 
 const dom = {
@@ -47,111 +60,37 @@ window.onload = function() {
     const typeParam = params.get('type');
     const modeParam = params.get('mode');
 
-    // 診断結果パラメータがある場合のみ処理
-    if (typeParam && typesData[typeParam]) {
-        setTimeout(() => {
-            // ★修正ポイント：
-            // URLから来た場合はスコアデータがないので、ダミーを入れてエラーを防ぎつつ、
-            // 第2引数を true (図鑑モード/グラフ非表示) にしてグラフを隠します。
-            
-            if(typeof scores === 'undefined') {
-                scores = { O:50, C:50, P:50, F:50, D:50, S:50, A:50, N:50 };
-            }
-            
-            // 図鑑モード(catalog) または 通常のシェアリンクの場合もグラフを隠す
-            // (自分が診断直後でない限り、正確なグラフは出せないため)
-            showResult(typeParam, true); 
-            
-            // 画面切り替え
-            if(typeof switchScreen === 'function') switchScreen("result");
-        }, 100);
+    const friendParam = params.get('friend');
+
+    renderResumeUI();
+
+    if (friendParam && typesData[friendParam]) {
+        // 友達がシェアしたリンクから来た → 「2人の相性は？」の入口を出す
+        saveFriend(friendParam);
+        setTimeout(() => showFriendLanding(friendParam), 100);
+    } else if (typeParam && typesData[typeParam]) {
+        // タイプ紹介のリンクから来た → そのタイプの結果を図鑑として見せる（グラフなし）
+        setTimeout(() => showResult(typeParam, true), 100);
     }
 
     // 戻るボタンは下の dom.backBtn → prevQuestion() で設定している。
     // （以前ここでボタンを複製して差し替えていたため prevQuestion が外れ、
     //   戻ったときに前の回答の点数が引かれず二重加算されるバグがあった）
 
-    // ★ここに追加：途中終了ボタンの動作
+    // 途中で結果を見るボタン → 中間発表のカードを出す
     const earlyFinishBtn = document.getElementById('early-finish-btn');
-    if (earlyFinishBtn) {
-        earlyFinishBtn.onclick = function() {
-            // 確認ダイアログ（誤クリック防止）
-            if(!confirm("まだ質問の途中ですが、現在の回答内容で診断しますか？\n（精度は完全版より低くなります）")) {
-                return;
-            }
+    if (earlyFinishBtn) earlyFinishBtn.onclick = () => { if (!isNavigating) showMidCard(); };
 
-            // 強制的に結果算出モードへ
-            // 今のスコア(scores)を使ってタイプを判定
-            
-            // 1. 各軸の勝者を決める（同点ならランダムか、デフォルトを設定）
-            // scoresオブジェクトは回答するたびに加算されている前提です
-            const type = 
-                (scores.O >= scores.C ? 'O' : 'C') + 
-                (scores.P >= scores.F ? 'P' : 'F') + 
-                (scores.D >= scores.S ? 'D' : 'S') + 
-                (scores.A >= scores.N ? 'A' : 'N');
+    document.getElementById('mid-continue-btn').onclick = closeMidCard;
+    document.getElementById('mid-finish-btn').onclick = () => finishDiagnosis(true);
+    document.getElementById('tie-a-btn').onclick = () => answerTie(true);
+    document.getElementById('tie-b-btn').onclick = () => answerTie(false);
+    document.querySelectorAll('.resume-trigger').forEach(btn => { btn.onclick = resumeDiagnosis; });
 
-            // 2. 結果画面へ飛ばす
-            showResult(type);
-            
-            // 3. 画面トップへ
-            window.scrollTo(0, 0);
-        };
-    }
-
-    // ▼▼▼ 診断開始ボタンの処理（完全修正版） ▼▼▼
-    const startBtns = document.querySelectorAll('.start-trigger');
-    startBtns.forEach(btn => {
-        btn.addEventListener('click', function() {
-            
-            // 1. 質問リストをシャッフル
-            if (typeof questions !== 'undefined') {
-                shuffleArray(questions);
-            }
-
-            // 2. 画面の切り替え
-            document.getElementById('screen-top').classList.remove('active');
-            document.getElementById('screen-top').classList.add('hidden');
-            
-            const qScreen = document.getElementById('screen-question');
-            qScreen.classList.remove('hidden');
-
-            /* ====== 妖精を表示 ====== */
-            const naviLayer = document.getElementById('question-navi-layer');
-            if (naviLayer) {
-                naviLayer.classList.remove('hidden');
-            }
-
-            /* ====== 質問カードの状態を強制リセット ====== */
-            const qCard = document.getElementById('question-card');
-            if (qCard) {
-                qCard.classList.remove('fade-out-left', 'fade-in-right');
-                qCard.style.opacity = 1;
-                qCard.style.transform = 'none';
-            }
-            
-            // 少し遅らせてふわっと表示（アニメーション用）
-            setTimeout(() => {
-                qScreen.classList.add('active');
-            }, 10);
-
-            // 3. データの初期化
-            currentQuestionIndex = 0;
-            
-            // ★★★ ここが修正ポイント！ ★★★
-            isNavigating = false; // 連打防止ロックを強制解除（これでボタンが効きます！）
-            answerHistory = [];   // 履歴も念のためリセット
-            // ★★★★★★★★★★★★★★★★★
-
-            // スコアのリセット
-            scores = { O:0, C:0, P:0, F:0, D:0, S:0, A:0, N:0 };
-
-            // 4. 最初の質問を表示
-            showQuestion();
-            window.scrollTo(0, 0);
-        });
+    // 診断開始ボタン（最初から）
+    document.querySelectorAll('.start-trigger').forEach(btn => {
+        btn.addEventListener('click', startDiagnosis);
     });
-    // ▲▲▲ ここまで ▲▲▲
 };
 
 document.querySelectorAll(".option-btn").forEach(btn => {
@@ -204,24 +143,102 @@ if (catalogBtn) {
 // 3. 画面遷移 & 診断進行ロジック
 // =========================================
 
-function startDiagnosis() {
-    const cleanUrl = window.location.origin + window.location.pathname;
-    window.history.replaceState(null, null, cleanUrl);
+// 質問の並びを作る。
+// 8つの性質（O/C/P/F/D/S/A/N）から1問ずつ取った「8問セット」を7回くり返す。
+// セットの中の順番も、どの質問が来るかもランダム。どこで止めても聞く内容が偏らない。
+function buildQuestionOrder() {
+    const pool = {};
+    LETTERS.forEach(l => { pool[l] = shuffleArray(questions.filter(q => q.type === l).map(q => q.id)); });
+    const order = [];
+    while (order.length < questions.length) {
+        const set = shuffleArray(LETTERS.filter(l => pool[l].length > 0));
+        set.forEach(l => order.push(pool[l].pop()));
+    }
+    return order;
+}
 
-    currentQuestionIndex = 0;
-    scores = { O:0, C:0, P:0, F:0, D:0, S:0, A:0, N:0 };
-    answerHistory = [];
+function getQuestion(index) {
+    return questions.find(q => q.id === quiz.order[index]);
+}
+
+function startDiagnosis() {
+    quiz = { order: buildQuestionOrder(), answers: [], tie: {}, midShown: false };
+    clearProgress();
+    openQuestionScreen();
+}
+
+function resumeDiagnosis() {
+    const saved = loadProgress();
+    if (!saved) { startDiagnosis(); return; }
+    quiz = saved;
+    openQuestionScreen();
+}
+
+function openQuestionScreen() {
+    window.history.replaceState(null, '', window.location.origin + window.location.pathname);
+    document.body.className = '';
+    currentQuestionIndex = quiz.answers.length;
     isNavigating = false;
+    dom.questionCard.classList.remove('fade-out-left', 'fade-in-right');
+    showQuizCard('question-card');
     switchScreen("question");
-    updateQuestionView();
     window.scrollTo(0, 0);
-    if(dom.fixedCta) dom.fixedCta.style.display = "none";
+    // 最後まで答え終えて二択の途中で閉じた場合は、そのまま結果へ進む
+    if (currentQuestionIndex >= questions.length) finishDiagnosis(false);
+    else showQuestion();
+}
+
+// 質問画面の中の3枚のカード（質問・中間発表・決戦の二択）を切り替える
+function showQuizCard(id) {
+    ['question-card', 'mid-card', 'tie-card'].forEach(c => {
+        document.getElementById(c).classList.toggle('hidden', c !== id);
+    });
+}
+
+// ---- 途中経過の保存 ----
+function saveProgress() {
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ ...quiz, ts: Date.now() })); } catch (e) {}
+}
+function clearProgress() {
+    try { localStorage.removeItem(PROGRESS_KEY); } catch (e) {}
+}
+function loadProgress() {
+    try {
+        const d = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        if (!d || !Array.isArray(d.order) || !Array.isArray(d.answers) || d.answers.length === 0) return null;
+        if (Date.now() - d.ts > PROGRESS_DAYS * 86400000) return null;
+        // 質問が入れ替わっていたら使わない
+        const ids = new Set(questions.map(q => q.id));
+        if (d.order.length !== questions.length || new Set(d.order).size !== ids.size || !d.order.every(id => ids.has(id))) return null;
+        if (d.answers.length > d.order.length || !d.answers.every(v => Number.isInteger(v) && v >= 0 && v <= 4)) return null;
+        return { order: d.order, answers: d.answers, tie: d.tie || {}, midShown: !!d.midShown };
+    } catch (e) { return null; }
+}
+
+// 途中データがあれば「続きから」ボタンを出す
+function renderResumeUI() {
+    const p = loadProgress();
+    const label = p ? `▶ 続きから再開する（${p.answers.length} / ${questions.length}問）` : '';
+    document.querySelectorAll('.resume-trigger').forEach(btn => {
+        btn.classList.toggle('hidden', !p);
+        btn.textContent = label;
+    });
+    document.querySelectorAll('.start-trigger').forEach(btn => {
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+        btn.textContent = p ? '最初から診断する' : btn.dataset.label;
+        btn.classList.toggle('is-restart', !!p);
+    });
 }
 
 // =========================================
 // TOP画面に戻る機能（キャラ消去対応版）
 // =========================================
 function backToTop() {
+    document.body.dataset.screen = 'top';
+    window.history.replaceState(null, '', window.location.origin + window.location.pathname);
+    document.body.className = '';
+    renderResumeUI();
+
     // 1. 画面の表示切り替え
     document.querySelectorAll('.screen').forEach(el => {
         el.classList.add('hidden');
@@ -273,6 +290,7 @@ function backToTop() {
 }
 
 function switchScreen(screenName) {
+    document.body.dataset.screen = screenName;
     Object.keys(screens).forEach(key => {
         if (key === screenName) return;
         screens[key].classList.remove("active");
@@ -326,7 +344,7 @@ function showQuestion() {
     /* ▲▲▲ 削除ここまで ▲▲▲ */
     
     // 3. 質問文の更新
-    const q = questions[currentQuestionIndex];
+    const q = getQuestion(currentQuestionIndex);
     document.getElementById('question-text').textContent = q.text;
 
     // 5. 前の質問に戻るボタンの表示制御
@@ -342,18 +360,9 @@ function showQuestion() {
         }
     }
 
-    // ★ここに追加：途中終了ボタンの制御 (10問目以降のみ表示)
+    // 途中で結果を見るボタン（ある程度答えてから出す）
     const earlyFinishArea = document.getElementById('early-finish-area');
-    if (earlyFinishArea) {
-        // currentQuestionIndex は 0始まりなので、9 が 10問目
-        if (currentQuestionIndex >= 9) {
-            earlyFinishArea.classList.remove('hidden');
-            earlyFinishArea.style.display = 'block';
-        } else {
-            earlyFinishArea.classList.add('hidden');
-            earlyFinishArea.style.display = 'none';
-        }
-    }
+    if (earlyFinishArea) earlyFinishArea.classList.toggle('hidden', quiz.answers.length < EARLY_MIN);
 }
 
 // updateQuestionView は showQuestion のエイリアスとして残す（後方互換性のため）
@@ -365,35 +374,112 @@ function registerAnswer(value) {
     if (isNavigating) return;
     isNavigating = true;
 
-    const q = questions[currentQuestionIndex];
-    answerHistory.push({ type: q.type, value: value });
-    scores[q.type] += value;
+    quiz.answers.push(value);
+    saveProgress();
 
     dom.questionCard.classList.add("fade-out-left");
 
     setTimeout(() => {
-        currentQuestionIndex++;
-        if (currentQuestionIndex < questions.length) {
-            updateQuestionView();
-            dom.questionCard.classList.remove("fade-out-left");
-            dom.questionCard.classList.add("fade-in-right");
-            setTimeout(() => {
-                dom.questionCard.classList.remove("fade-in-right");
-                isNavigating = false;
-            }, 50);
-        } else {
-            finishDiagnosis();
+        currentQuestionIndex = quiz.answers.length;
+        if (currentQuestionIndex >= questions.length) {
+            finishDiagnosis(false);
+            return;
         }
+        updateQuestionView();
+        dom.questionCard.classList.remove("fade-out-left");
+        if (currentQuestionIndex === MID_COUNT && !quiz.midShown) {
+            isNavigating = false;
+            showMidCard();
+            return;
+        }
+        dom.questionCard.classList.add("fade-in-right");
+        setTimeout(() => {
+            dom.questionCard.classList.remove("fade-in-right");
+            isNavigating = false;
+        }, 50);
     }, ANIMATION_DURATION);
 }
 
 function prevQuestion() {
-    if (currentQuestionIndex === 0) return;
-    if (isNavigating) return;
-    const lastAnswer = answerHistory.pop();
-    if (lastAnswer) scores[lastAnswer.type] -= lastAnswer.value;
-    currentQuestionIndex--;
+    if (isNavigating || quiz.answers.length === 0) return;
+    quiz.answers.pop();
+    currentQuestionIndex = quiz.answers.length;
+    if (quiz.answers.length) saveProgress(); else clearProgress();
     updateQuestionView();
+}
+
+// ---- 点数の計算 ----
+// 性質ごとの平均点を7問分にそろえる。途中で終えても、聞いた数の差で有利不利が出ない。
+function computeScores() {
+    const sum = {}, count = {};
+    LETTERS.forEach(l => { sum[l] = 0; count[l] = 0; });
+    quiz.answers.forEach((v, i) => {
+        const t = getQuestion(i).type;
+        sum[t] += v; count[t]++;
+    });
+    const out = {};
+    LETTERS.forEach(l => { out[l] = count[l] ? Math.round(sum[l] / count[l] * 700) / 100 : 0; });
+    return out;
+}
+
+// 同点で、まだ二択でも決めていない軸
+function openTies(sc) {
+    return AXES.filter(([l, r]) => sc[l] === sc[r] && !quiz.tie[l + r]);
+}
+
+function calculateType(sc) {
+    return AXES.map(([l, r]) => sc[l] === sc[r] ? (quiz.tie[l + r] || l) : (sc[l] > sc[r] ? l : r)).join('');
+}
+
+// ---- 中間発表 ----
+function showMidCard() {
+    const n = quiz.answers.length;
+    const rest = questions.length - n;
+    const sc = computeScores();
+    const ties = openTies(sc).length;
+    const d = typesData[calculateType(sc)];
+
+    quiz.midShown = true;
+    saveProgress();
+
+    setText('mid-count', `${n}問目までの中間発表`);
+    setText('current-num', n);
+    const img = document.getElementById('mid-img');
+    img.src = `assets/images/${d.imageFile}`;
+    img.classList.toggle('is-mystery', ties > 0);
+    setText('mid-name', ties > 0 ? '？？？' : `${d.name}…かも？`);
+    setText('mid-text', ties > 0
+        ? 'まだ決めきれません。ものすごく良い勝負をしています。'
+        : 'ここから逆転することも、よくあります。');
+    setText('mid-continue-btn', `あと${rest}問で確定させる`);
+    showQuizCard('mid-card');
+    window.scrollTo(0, 0);
+}
+
+function closeMidCard() {
+    showQuizCard('question-card');
+    showQuestion();
+    window.scrollTo(0, 0);
+}
+
+// ---- 決戦の二択（同点の軸だけ聞く）----
+let tieContext = null;
+function askTie(axis, provisional) {
+    const q = tieQuestions.find(t => t.left === axis[0]);
+    tieContext = { axis, provisional };
+    setText('tie-text', q.text);
+    setText('tie-a-btn', q.a);
+    setText('tie-b-btn', q.b);
+    showQuizCard('tie-card');
+    window.scrollTo(0, 0);
+}
+function answerTie(isLeft) {
+    if (!tieContext) return;
+    const { axis, provisional } = tieContext;
+    tieContext = null;
+    quiz.tie[axis[0] + axis[1]] = isLeft ? axis[0] : axis[1];
+    saveProgress();
+    finishDiagnosis(provisional);
 }
 
 function getUserId() {
@@ -408,20 +494,24 @@ function getUserId() {
 }
 
 // 履歴保存（スコアも追加）
-function saveHistoryLocal(typeKey) {
+function saveHistoryLocal(typeKey, provisional) {
     try {
         const userId = getUserId();
         const historyData = { 
             userId: userId, 
             type: typeKey, 
             timestamp: new Date().toISOString(),
-            scores: scores // ★追加：スコアも保存する！
+            scores: scores, // ★追加：スコアも保存する！
+            provisional: !!provisional,
+            answered: quiz.answers.length
         };
         localStorage.setItem('fantasy_last_result', JSON.stringify(historyData));
     } catch (e) {}
 }
 
 function sendToGoogleSheets(resultType) {
+    // 手元での動作確認が回答データに混ざらないように、本番のサイトからだけ送る
+    if (window.location.hostname !== 'rpgpartner.vercel.app') return;
     const payload = {
         result_type: resultType,
         score_O: scores.O, score_C: scores.C,
@@ -438,34 +528,26 @@ function sendToGoogleSheets(resultType) {
     }).catch(e => console.error(e));
 }
 
-function finishDiagnosis() {
+// provisional = true：途中で結果を見る（仮の結果）
+function finishDiagnosis(provisional) {
+    scores = computeScores();
+    const ties = openTies(scores);
+    if (ties.length > 0) { askTie(ties[0], provisional); return; }
+
+    const type = calculateType(scores);
     switchScreen("loading");
-    try {
-        const type = calculateType();
-        setTimeout(() => { saveHistoryLocal(type); sendToGoogleSheets(type); }, 0);
-
-        let step = 0;
-        const loadingText = document.getElementById("loading-text");
-        const interval = setInterval(() => {
-            step++;
-            if(step === 1 && loadingText) loadingText.innerText = "運命の相手を探しています...";
-            if(step === 2) {
-                clearInterval(interval);
-                showResult(type, false); 
-            }
-        }, 1500);
-    } catch (e) {
-        showResult("OPDA", false); // Fallback
+    window.scrollTo(0, 0);
+    isProvisionalResult = !!provisional;
+    saveHistoryLocal(type, provisional);
+    if (!provisional) {
+        clearProgress();
+        sendToGoogleSheets(type);
     }
-}
 
-function calculateType() {
-    let result = "";
-    result += (scores.O >= scores.C) ? "O" : "C";
-    result += (scores.P >= scores.F) ? "P" : "F";
-    result += (scores.D >= scores.S) ? "D" : "S";
-    result += (scores.A >= scores.N) ? "A" : "N";
-    return typesData[result] ? result : "OPDA"; 
+    const loadingText = document.getElementById("loading-text");
+    if (loadingText) loadingText.innerText = "あなたの職業を分析中...";
+    setTimeout(() => { if (loadingText) loadingText.innerText = "運命の相手を探しています..."; }, 1500);
+    setTimeout(() => showResult(type, false), 3000);
 }
 
 
@@ -475,6 +557,7 @@ function calculateType() {
 
 function showResult(typeKey, isCatalog = false) {
     currentResultType = typeKey; 
+    currentIsCatalog = isCatalog;
     switchScreen("result");
     window.scrollTo(0, 0);
 
@@ -534,6 +617,11 @@ function showResult(typeKey, isCatalog = false) {
         }
         headerBg.style.borderColor = grandClass.color;
     }
+
+    renderResultTop(typeKey, isCatalog);
+    // 画面が切り替わってから位置を測る
+    document.body.classList.add('at-result-top');
+    setTimeout(updateResultTopState, 200);
 
     // ステータス（透かし画像付き）
     const statusContainer = document.getElementById('res-status-list');
@@ -665,7 +753,8 @@ function renderChart() {
         const scoreR = scores[axis.right];
         const total = scoreL + scoreR;
         let leftRatio = total === 0 ? 50 : Math.round((scoreL / total) * 100);
-        let isLeftDominant = leftRatio >= 50;
+        // ぴったり50%のときは、二択で決めたほうを勝ちにする
+        let isLeftDominant = currentResultType.includes(axis.left);
         let winPercent = isLeftDominant ? leftRatio : (100 - leftRatio);
         let winLabel = isLeftDominant ? axis.leftLabel.split(" ")[0] : axis.rightLabel.split(" ")[0];
         let barStyle = isLeftDominant ? `width: ${leftRatio}%; background-color: #c5a059; border-radius: 8px 0 0 8px;` : `width: ${100 - leftRatio}%; margin-left: auto; background-color: #2d3436; border-radius: 0 8px 8px 0;`;
@@ -684,8 +773,9 @@ function getBaseUrl() { return window.location.origin + window.location.pathname
 // シェアするURLは、タイプごとのシェア用ページ /r/<タイプコード>/ にする。
 // そのページにタイプ別のプレビュー画像（og:image）が書いてあり、開くとすぐ結果画面（/?type=コード）へ移動する。
 // ページと画像は tools/share-images/ の build.mjs と pages.mjs で作っている。
-function getShareUrl(code) {
-    return code ? `${window.location.origin}/r/${code}/` : `${window.location.origin}/`;
+// asFriend = true のときは「友達との相性がわかる」入口になるように ?f=1 を付ける。
+function getShareUrl(code, asFriend) {
+    return code ? `${window.location.origin}/r/${code}/${asFriend ? '?f=1' : ''}` : `${window.location.origin}/`;
 }
 
 // Twitterシェア
@@ -696,9 +786,9 @@ function shareTwitter() {
     const name = nameEl ? nameEl.textContent : "冒険者";
     const type = typeEl ? typeEl.textContent : "RPGジョブ";
     
-    const shareUrl = getShareUrl(currentResultType);
+    const shareUrl = getShareUrl(currentResultType, !currentIsCatalog);
     
-    const text = `私の【RPG風パートナー診断】結果は…\n🛡️ 職業：${name}（${type}）でした！\n\n運命のパートナーや攻略法も判明！？\n⚔️ あなたも冒険に出る👇\n#RPG風パートナー診断\n`;
+    const text = `私の【RPG風パートナー診断】結果は…\n🛡️ 職業：${name}（${type}）でした！\n\nリンクから診断すると、私との相性も出ます⚔️👇\n#RPG風パートナー診断\n`;
     
     window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`, '_blank');
 }
@@ -711,9 +801,9 @@ function shareLine() {
     const name = nameEl ? nameEl.textContent : "冒険者";
     const type = typeEl ? typeEl.textContent : "RPGジョブ";
     
-    const shareUrl = getShareUrl(currentResultType);
+    const shareUrl = getShareUrl(currentResultType, !currentIsCatalog);
     
-    const text = `【RPG風パートナー診断】\n私の職業は…\n🛡️ ${name}（${type}）でした！\n\n運命のパートナーや、取扱説明書も判明！？\n⚔️ あなたも診断してみる？\n\n▼診断はこちら\n${shareUrl}`;
+    const text = `【RPG風パートナー診断】\n私の職業は…\n🛡️ ${name}（${type}）でした！\n\nリンクから診断すると、私との相性も出るよ⚔️\n\n▼診断はこちら\n${shareUrl}`;
     
     window.open(`https://line.me/R/share?text=${encodeURIComponent(text)}`, '_blank');
 }
@@ -723,7 +813,7 @@ function copyToClipboard() {
     const resultScreen = document.getElementById('screen-result');
     const onResult = resultScreen && resultScreen.classList.contains('active') && currentResultType;
     // 結果画面ならタイプ別のシェア用ページ、それ以外はトップのURL
-    const shareUrl = getShareUrl(onResult ? currentResultType : null);
+    const shareUrl = getShareUrl(onResult ? currentResultType : null, !currentIsCatalog);
 
     navigator.clipboard.writeText(shareUrl).then(() => {
         const toast = document.getElementById('toast');
@@ -745,21 +835,28 @@ async function saveResultImage() {
     try {
         const res = await fetch(imgPath);
         if (!res.ok) throw new Error(res.status);
-        const blob = await res.blob();
-        const file = new File([blob], fileName, { type: "image/jpeg" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], text: `#RPG風パートナー診断 ${getShareUrl(code)}` });
-            return;
-        }
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = fileName;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        await shareOrDownloadImage(await res.blob(), fileName, `#RPG風パートナー診断 ${getShareUrl(code, !currentIsCatalog)}`);
     } catch (e) {
-        if (e && e.name === 'AbortError') return; // 共有シートを閉じただけ
         window.open(imgPath, '_blank'); // うまくいかない時は画像を開いて長押し保存してもらう
     }
+}
+
+// 画像を共有シートに渡す。使えない環境ではダウンロードする
+async function shareOrDownloadImage(blob, fileName, text) {
+    const file = new File([blob], fileName, { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], text });
+            return;
+        } catch (e) {
+            if (e && e.name === 'AbortError') return; // 共有シートを閉じただけ
+        }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function setText(id, text) { const el = document.getElementById(id); if(el) el.textContent = text; }
@@ -800,7 +897,8 @@ function initPartySimulator(myTypeCode) {
 
     const worstListContainer = document.getElementById('sim-worst-list');
     worstListContainer.innerHTML = '';
-    const worstRel = sortedRels[sortedRels.length - 1];
+    const lowest = sortedRels[sortedRels.length - 1];
+    const worstRel = sortedRels.find(r => r.rank === lowest.rank && (myData.worst || []).includes(r.target)) || lowest;
     if(worstRel) {
         createListItem(worstListContainer, worstRel, "☠️", myData.name, true);
     }
@@ -808,11 +906,10 @@ function initPartySimulator(myTypeCode) {
     const select = document.getElementById('sim-selector');
     select.innerHTML = '<option value="">相手のジョブを選択してください ▼</option>';
     Object.keys(typesData).forEach(code => {
-        if (code === myTypeCode) return; 
         const type = typesData[code];
         const option = document.createElement('option');
         option.value = code;
-        option.textContent = `${type.img} ${type.name}`;
+        option.textContent = `${type.img} ${type.name}${code === myTypeCode ? '（あなたと同じ）' : ''}`;
         select.appendChild(option);
     });
     const newSelect = select.cloneNode(true);
@@ -891,6 +988,11 @@ function updateSimulator(myCode, targetCode) {
     } else {
         buffsContainer.innerHTML = '<div class="buff-item">データ収集中...</div>';
     }
+
+    // 相性の画像を先に作っておく（押してから作ると共有シートが開かないことがあるため）
+    const saveBtn = document.getElementById('sim-save-btn');
+    if (saveBtn) saveBtn.onclick = () => savePairImage(myCode, targetCode, '相手');
+    preparePairImage(myCode, targetCode, '相手');
 
     setTimeout(() => {
         card.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -975,6 +1077,7 @@ function showSavedResult() {
             
             if (data.type && typesData[data.type]) {
                 // ★修正：スコアデータがあるかチェック
+                isProvisionalResult = !!data.provisional;
                 if (data.scores) {
                     // スコアがある場合（最新版）→ グラフを表示
                     scores = data.scores; // 保存されたスコアを復元
