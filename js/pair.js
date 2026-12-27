@@ -93,6 +93,14 @@ function updateResultTopState() {
 }
 window.addEventListener('scroll', updateResultTopState, { passive: true });
 
+// あなたへのヒントと、判定の内訳（4つの法則のどれが合っているか）
+function renderTipAndLaws(prefix, my, target, rel) {
+    setText(`${prefix}-tip`, rel && rel.tip ? rel.tip : '');
+    document.getElementById(`${prefix}-laws`).innerHTML = getPairLaws(my, target).map(law =>
+        `<div class="law-item ${law.good ? 'good' : 'off'}"><span class="law-mark">${law.good ? '◯' : '△'}</span><b>${law.name}</b><span>${law.text}</span></div>`
+    ).join('');
+}
+
 // =========================================
 // 友達のリンクから来た人の入口
 // =========================================
@@ -149,6 +157,7 @@ function showPair(my, target, who) {
     setText('pair-rank-label', rank.label);
     setText('pair-effect', `『${rel.effect}』`);
     setText('pair-desc', rel.desc);
+    renderTipAndLaws('pair', my, target, rel);
 
     const list = document.getElementById('pair-buffs');
     list.innerHTML = '';

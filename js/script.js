@@ -891,7 +891,7 @@ function initPartySimulator(myTypeCode) {
     
     const bestListContainer = document.getElementById('sim-best-list');
     bestListContainer.innerHTML = '';
-    sortedRels.slice(0, 3).forEach((rel, index) => {
+    myData.best.map(code => relationships.find(r => r.target === code)).forEach((rel, index) => {
         createListItem(bestListContainer, rel, index + 1, myData.name, false);
     });
 
@@ -975,6 +975,7 @@ function updateSimulator(myCode, targetCode) {
 
     setText('sim-effect-title', effectTitle);     
     setText('sim-desc-text', descText);
+    renderTipAndLaws('sim', myCode, targetCode, rel);
 
     const buffsContainer = document.getElementById('sim-buffs-list');
     buffsContainer.innerHTML = '';
@@ -1004,9 +1005,9 @@ function getRankDetail(mark) {
         "★": { char: "SS", label: "運命の相手", color: "#ffd700" },
         "◎": { char: "S",  label: "最高の相棒", color: "#ffd700" },
         "⚪︎": { char: "A",  label: "良好な関係", color: "#8bc34a" },
-        "▲": { char: "B",  label: "努力が必要", color: "#9e9e9e" },
-        "×": { char: "C",  label: "衝突注意",   color: "#607d8b" },
-        "🔥": { char: "D",  label: "壊滅的",     color: "#ff4757" }
+        "▲": { char: "B",  label: "工夫しだい", color: "#9e9e9e" },
+        "×": { char: "C",  label: "歯ごたえあり",   color: "#607d8b" },
+        "🔥": { char: "D",  label: "ラスボス級",     color: "#ff4757" }
     };
     return map[mark] || { char: "?", label: "判定不能", color: "#ccc" };
 }

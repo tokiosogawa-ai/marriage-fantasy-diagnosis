@@ -1395,3 +1395,14 @@ button { font-family: inherit; }
 .fixed-cta { box-sizing: border-box; }
 /* 結果のいちばん上のボタンに常駐キャラが重ならないように、少し下まで読んでから出す */
 body.at-result-top #floating-char-layer { opacity: 0; }
+
+/* 相性のヒントと判定の内訳 */
+.pair-tip { position: relative; margin: 0 0 14px; padding: 26px 14px 12px; background: #fff8e6; border-left: 4px solid #ffa502; border-radius: 8px; font-size: 0.88rem; line-height: 1.7; color: #4a3b12; text-align: left; word-break: auto-phrase; }
+.pair-tip::before { content: "💡 あなたへのヒント"; position: absolute; top: 7px; left: 14px; font-size: 0.72rem; font-weight: 700; color: #b06a00; }
+.pair-tip:empty { display: none; }
+.pair-laws { display: grid; gap: 6px; margin-bottom: 14px; text-align: left; }
+.law-item { display: grid; grid-template-columns: 1.3em 4em 1fr; align-items: baseline; font-size: 0.78rem; line-height: 1.5; color: #555; }
+.law-item b { color: #333; }
+.law-mark { font-weight: 700; }
+.law-item.good .law-mark { color: #20a05a; }
+.law-item.off .law-mark { color: #c07a1a; }

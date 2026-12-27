@@ -24,7 +24,7 @@ const OUT = path.resolve(process.argv[2] || "sns-out");
 
 const ctx = {};
 vm.runInNewContext(
-  fs.readFileSync(path.join(ROOT, "js/data.js"), "utf8") + "\n;this.__out = { typesData, grandClasses };",
+  fs.readFileSync(path.join(ROOT, "js/data.js"), "utf8") + fs.readFileSync(path.join(ROOT, "js/pairs.js"), "utf8") + "\n;this.__out = { typesData, grandClasses };",
   ctx
 );
 const { typesData, grandClasses } = ctx.__out;
